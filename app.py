@@ -50,7 +50,6 @@ st.html("""
 <style>
 .stMainBlockContainer { max-width: 78rem; padding-top: 2.8rem; }
 [data-testid="stTabs"] [role="tab"] { min-height: 44px; white-space: nowrap; }
-[data-testid="stMetric"] { background: var(--st-secondary-background-color, #fff); }
 @media (max-width: 640px) {
   .stMainBlockContainer { padding-inline: 1rem; padding-top: 2.2rem; }
   .stMainBlockContainer h1 { font-size: 1.9rem; }
