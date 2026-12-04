@@ -24,7 +24,49 @@ def show_table(section, key):
 
 def show_chart(section, key, *, export=False):
     figure = go.Figure(section["charts"][key])
-    figure.update_layout(template="plotly_white")
+    # Adapt the chart canvas to the viewer's Streamlit theme without changing
+    # any of the saved figures, values, hover details or annotations.
+    dark = st.context.theme.type == "dark"
+    canvas = "#172436" if dark else "#FFFFFF"
+    ink = "#EAF1F8" if dark else "#243C53"
+    muted = "#B4C4D4" if dark else "#546A7D"
+    grid = "#304359" if dark else "#E8EFF3"
+    palette = {
+        "#59708F": "#91A9D0" if dark else "#7189B3",  # before
+        "#087C72": "#42D3B4" if dark else "#0B9B87",  # after
+        "#A96A20": "#E8AC59" if dark else "#D08D36",  # cutoff week
+        "#DCE5F0": "#DCEAF4",
+        "#A4B5CE": "#91B9D0",
+        "#485F90": "#426F9D",
+    }
+    for trace in figure.data:
+        if trace.type != "bar":
+            continue
+        color = trace.marker.color
+        if isinstance(color, str):
+            trace.marker.color = palette.get(color.upper(), color)
+        elif color is not None:
+            trace.marker.color = [palette.get(str(c).upper(), c) for c in color]
+        trace.marker.line.width = 0
+        trace.cliponaxis = False
+
+    figure.update_layout(
+        template="plotly_white",
+        paper_bgcolor=canvas,
+        plot_bgcolor=canvas,
+        font=dict(family="Segoe UI, Noto Sans Armenian, Arial, sans-serif", color=ink, size=14),
+        title_font=dict(size=18, color=ink),
+        hoverlabel=dict(bgcolor="#263D52", font=dict(color="#FFFFFF", size=13), bordercolor="#263D52"),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=12, color=muted)),
+        bargap=0.38,
+    )
+    # Rounded individual bars make comparisons easier to scan; keep stacked
+    # segments square so their boundaries remain accurate and continuous.
+    if figure.layout.barmode not in ("stack", "relative") and key != "weekly-completions":
+        figure.update_layout(barcornerradius=5)
+    figure.update_xaxes(gridcolor=grid, zerolinecolor=grid, tickfont=dict(color=muted), automargin=True)
+    figure.update_yaxes(gridcolor=grid, zerolinecolor=grid, tickfont=dict(color=muted), automargin=True)
+    figure.update_annotations(font_color=ink, arrowcolor=muted)
     if key == "survey-distribution":
         # Short axis labels leave room for the bars on a phone.
         # Full wording remains in both the tooltip and the table.
@@ -44,21 +86,54 @@ def show_chart(section, key, *, export=False):
 
 
 results = load_results()
-st.title("Ծրագրային մշակման վերլուծություն")
-st.caption("Թիմի աշխատանքն ու որակը՝ Azure DevOps և Git տվյալներով")
 st.html("""
 <style>
-.stMainBlockContainer { max-width: 78rem; padding-top: 2.8rem; }
-[data-testid="stTabs"] [role="tab"] { min-height: 44px; white-space: nowrap; }
+.stMainBlockContainer { max-width: 78rem; padding-top: 2.4rem; padding-bottom: 4rem; }
+.dashboard-intro {
+  border: 1px solid rgba(56, 147, 136, .22);
+  border-radius: 20px;
+  padding: 1.7rem 2rem;
+  margin-bottom: 1.1rem;
+  background: linear-gradient(115deg, rgba(8, 124, 114, .11), rgba(89, 112, 143, .035));
+}
+.dashboard-intro .eyebrow {
+  color: #129383; font-size: .73rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; margin-bottom: .45rem;
+}
+.dashboard-intro h1 { font-size: clamp(1.75rem, 3vw, 2.55rem); line-height: 1.25; margin: 0 0 .45rem; padding: 0; }
+.dashboard-intro p { opacity: .76; margin: 0; font-size: 1rem; }
+[data-testid="stTabs"] [role="tablist"] { gap: .35rem; border-bottom: 1px solid rgba(130, 148, 165, .22); }
+[data-testid="stTabs"] [role="tab"] {
+  min-height: 48px; white-space: nowrap; padding: .6rem 1rem;
+  border-radius: 10px 10px 0 0; font-weight: 600;
+}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] { background: rgba(8, 124, 114, .09); }
+[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] > div {
+  border-radius: 16px; border-color: rgba(130, 148, 165, .22);
+  box-shadow: 0 6px 22px rgba(25, 47, 69, .045);
+}
+[data-testid="stMetric"] { padding: 1.1rem 1.25rem; }
+[data-testid="stMetricValue"] { font-weight: 700; letter-spacing: -.035em; }
+[data-testid="stExpander"] { border-radius: 14px; border-color: rgba(130, 148, 165, .22); }
+[data-testid="stExpander"] summary { font-weight: 600; }
+[data-testid="stCaptionContainer"] { line-height: 1.5; }
+[data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { letter-spacing: -.025em; }
 @media (max-width: 640px) {
   .stMainBlockContainer { padding-inline: 1rem; padding-top: 2.2rem; }
-  .stMainBlockContainer h1 { font-size: 1.9rem; }
+  .dashboard-intro { padding: 1.25rem; border-radius: 16px; }
+  .dashboard-intro h1 { font-size: 1.65rem; }
+  [data-testid="stTabs"] [role="tab"] { padding-inline: .7rem; }
   .stMainBlockContainer h2 { font-size: 1.45rem; }
   [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
   [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 100%; }
   [data-testid="stPlotlyChart"] .modebar { top: 28px !important; }
 }
 </style>
+<div class="dashboard-intro">
+  <div class="eyebrow">Azure DevOps · Azure Repos</div>
+  <h1>Ծրագրային մշակման վերլուծություն</h1>
+  <p>Թիմի աշխատանքն ու որակը՝ տվյալների միջոցով</p>
+</div>
 """)
 
 overview, detail, models = st.tabs(
